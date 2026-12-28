@@ -908,6 +908,7 @@ function renderTeacherApp() {
     dashboard: 'Ringkasan Kelas',
     attendance: 'Absensi Harian',
     grades: 'Input & Kelola Nilai',
+    classes: 'Kelola Kelas',
     students: 'Data Siswa',
     report: 'Rekap & Ekspor Laporan',
     settings: 'Pengaturan Sistem',
@@ -917,6 +918,7 @@ function renderTeacherApp() {
   if (state.teacherView === 'dashboard') bodyHtml = renderTeacherDashboard();
   else if (state.teacherView === 'attendance') bodyHtml = renderTeacherAttendance();
   else if (state.teacherView === 'grades') bodyHtml = renderTeacherGrades();
+  else if (state.teacherView === 'classes') bodyHtml = renderTeacherClasses();
   else if (state.teacherView === 'students') bodyHtml = renderTeacherStudents();
   else if (state.teacherView === 'report') bodyHtml = renderTeacherReport();
   else if (state.teacherView === 'settings') bodyHtml = renderTeacherSettings();
@@ -940,6 +942,7 @@ function renderTeacherApp() {
           <button type="button" class="nav-item ${state.teacherView === 'attendance' ? 'active' : ''}" data-tnav="attendance">${ICONS.calendar} Absensi Harian</button>
           <button type="button" class="nav-item ${state.teacherView === 'grades' ? 'active' : ''}" data-tnav="grades">${ICONS.book} Input Nilai</button>
           <div class="nav-section-label">Manajemen</div>
+          <button type="button" class="nav-item ${state.teacherView === 'classes' ? 'active' : ''}" data-tnav="classes">${ICONS.grad} Kelola Kelas</button>
           <button type="button" class="nav-item ${state.teacherView === 'students' ? 'active' : ''}" data-tnav="students">${ICONS.users} Data Siswa</button>
           <button type="button" class="nav-item ${state.teacherView === 'report' ? 'active' : ''}" data-tnav="report">${ICONS.chart} Rekap &amp; Laporan</button>
           <button type="button" class="nav-item ${state.teacherView === 'settings' ? 'active' : ''}" data-tnav="settings">${ICONS.settings} Pengaturan</button>
@@ -1159,6 +1162,7 @@ function renderTeacherAttendance() {
             </div>
           </div>
           <div class="toolbar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-quick-add-class>${ICONS.plus} Tambah Kelas</button>
             <button type="button" class="btn btn-soft btn-sm" id="mark-all-present-btn">${ICONS.check} Tandai Semua Hadir</button>
             <button type="button" class="btn btn-primary btn-sm" id="save-attendance-btn">${ICONS.save} Simpan Absensi</button>
           </div>
@@ -1269,6 +1273,7 @@ function renderTeacherGrades() {
           </div>
           <div class="toolbar-actions">
             <span class="badge badge-primary">Bobot: T ${w.tugas}% &bull; K ${w.kuis}% &bull; UTS ${w.uts}% &bull; UAS ${w.uas}%</span>
+            <button type="button" class="btn btn-secondary btn-sm" data-quick-add-class>${ICONS.plus} Tambah Kelas</button>
             <button type="button" class="btn btn-primary btn-sm" id="save-grades-btn">${ICONS.save} Simpan Nilai</button>
           </div>
         </div>
@@ -1349,6 +1354,125 @@ function renderTeacherGrades() {
   `;
 }
 
+function renderTeacherClasses() {
+  const s = state.store.settings;
+  const kkm = Number(s.kkm) || 75;
+  const classes = state.store.classes;
+  const totalStudents = state.store.students.length;
+  const avgPerClass = classes.length ? (totalStudents / classes.length).toFixed(1) : '0';
+
+  return `
+    <div class="kpi-grid mb-4" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Total Kelas</div>
+          <div class="kpi-value">${classes.length}</div>
+          <div class="kpi-note">Kelas aktif semester ini</div>
+        </div>
+        <div class="kpi-icon indigo">${ICONS.grad}</div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Total Siswa</div>
+          <div class="kpi-value">${totalStudents}</div>
+          <div class="kpi-note">Terdaftar di semua kelas</div>
+        </div>
+        <div class="kpi-icon sky">${ICONS.users}</div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Rata-rata per Kelas</div>
+          <div class="kpi-value">${avgPerClass}</div>
+          <div class="kpi-note">Siswa per rombel</div>
+        </div>
+        <div class="kpi-icon emerald">${ICONS.chart}</div>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <form id="classes-page-add-form" class="toolbar">
+          <div class="form-group" style="flex:1;min-width:240px;">
+            <label class="form-label" for="classes-new-name">Tambah Kelas Baru</label>
+            <input id="classes-new-name" type="text" class="form-control" placeholder="Contoh: X IPA 3, XI IPS 1, atau VII A" required />
+          </div>
+          <div class="toolbar-actions">
+            <button type="submit" class="btn btn-primary">${ICONS.plus} Tambah Kelas</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Daftar Kelas (${classes.length})</h3>
+          <p class="card-subtitle">Kelola nama kelas, lihat jumlah siswa, dan pantau performa tiap kelas</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        ${
+          classes.length
+            ? `
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:48px;">No</th>
+                <th>Nama Kelas</th>
+                <th class="text-center">Jumlah Siswa</th>
+                <th class="text-center">Rata-rata Nilai</th>
+                <th class="text-center">% Kehadiran</th>
+                <th class="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${classes
+                .map((cls, idx) => {
+                  const classStudents = state.store.students.filter((st) => st.className === cls);
+                  const avgs = classStudents
+                    .map((st) => getStudentAverage(state.store, st.id))
+                    .filter((v) => v !== null);
+                  const clsAvg = avgs.length
+                    ? Math.round((avgs.reduce((a, b) => a + b, 0) / avgs.length) * 10) / 10
+                    : null;
+                  const attPcts = classStudents
+                    .map((st) => getStudentAttendanceSummary(state.store, st.id))
+                    .filter((a) => a.total > 0)
+                    .map((a) => a.pct);
+                  const clsAtt = attPcts.length
+                    ? Math.round(attPcts.reduce((a, b) => a + b, 0) / attPcts.length)
+                    : null;
+                  return `
+                  <tr>
+                    <td class="text-muted font-semibold">${idx + 1}</td>
+                    <td>
+                      <div class="student-cell">
+                        <div class="avatar ${getAvatarTone(cls)}">${escapeHtml(getInitials(cls))}</div>
+                        <div class="student-name">${escapeHtml(cls)}</div>
+                      </div>
+                    </td>
+                    <td class="text-center"><span class="badge badge-neutral">${classStudents.length} Siswa</span></td>
+                    <td class="text-center font-bold ${clsAvg !== null && clsAvg < kkm ? 'text-danger' : ''}">${clsAvg !== null ? clsAvg : '-'}</td>
+                    <td class="text-center font-semibold ${clsAtt !== null && clsAtt < 80 ? 'text-danger' : 'text-success'}">${clsAtt !== null ? `${clsAtt}%` : '-'}</td>
+                    <td class="text-right nowrap">
+                      <button type="button" class="btn btn-soft btn-sm" data-view-class-students="${escapeHtml(cls)}">${ICONS.users} Siswa</button>
+                      <button type="button" class="btn btn-ghost btn-icon" data-edit-class="${escapeHtml(cls)}" title="Ganti nama kelas">${ICONS.edit}</button>
+                      <button type="button" class="btn btn-ghost btn-icon text-danger" data-delete-class="${escapeHtml(cls)}" title="Hapus kelas">${ICONS.trash}</button>
+                    </td>
+                  </tr>
+                `;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        `
+            : `<div class="empty-state">${ICONS.grad}<h4>Belum ada kelas</h4><p>Tambahkan kelas pertama Anda menggunakan form di atas.</p></div>`
+        }
+      </div>
+    </div>
+  `;
+}
+
 function renderTeacherStudents() {
   const q = state.studentSearch.trim().toLowerCase();
   const filtered = state.store.students.filter((st) => {
@@ -1379,6 +1503,7 @@ function renderTeacherStudents() {
             </div>
           </div>
           <div class="toolbar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-quick-add-class>${ICONS.plus} Tambah Kelas</button>
             <button type="button" class="btn btn-primary btn-sm" id="add-student-btn">${ICONS.plus} Tambah Siswa</button>
           </div>
         </div>
@@ -1597,7 +1722,7 @@ function renderTeacherSettings() {
           <div class="card-body">
             <div class="form-label mb-2">Daftar Kelas</div>
             <div class="flex gap-2 mb-3" style="flex-wrap:wrap;">
-              ${state.store.classes.map((c) => `<span class="badge badge-neutral">${escapeHtml(c)}</span>`).join('')}
+              ${state.store.classes.map((c) => `<span class="badge badge-neutral" style="gap:6px;padding-right:6px;">${escapeHtml(c)} <button type="button" class="btn btn-ghost btn-icon" style="padding:1px;border-radius:4px;" data-edit-class="${escapeHtml(c)}" title="Edit kelas">${ICONS.edit}</button><button type="button" class="btn btn-ghost btn-icon text-danger" style="padding:1px;border-radius:4px;" data-delete-class="${escapeHtml(c)}" title="Hapus kelas">${ICONS.trash}</button></span>`).join('')}
             </div>
             <form id="add-class-form" class="flex gap-2 mb-4">
               <input id="new-class-input" type="text" class="form-control" placeholder="Nama kelas baru (mis. X IPA 3)" required />
@@ -1786,6 +1911,32 @@ function bindTeacherEvents() {
     });
   });
 
+  // Class management events
+  document.querySelectorAll('[data-quick-add-class]').forEach((btn) => {
+    btn.addEventListener('click', () => openClassModal(null));
+  });
+  document.getElementById('classes-page-add-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('classes-new-name');
+    const name = input.value.trim();
+    if (!addClassByName(name)) return;
+    input.value = '';
+    render();
+  });
+  document.querySelectorAll('[data-view-class-students]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.studentClassFilter = btn.dataset.viewClassStudents;
+      state.teacherView = 'students';
+      render();
+    });
+  });
+  document.querySelectorAll('[data-edit-class]').forEach((btn) => {
+    btn.addEventListener('click', () => openClassModal(btn.dataset.editClass));
+  });
+  document.querySelectorAll('[data-delete-class]').forEach((btn) => {
+    btn.addEventListener('click', () => deleteClassByName(btn.dataset.deleteClass));
+  });
+
   // Student CRUD
   document.getElementById('student-search-input')?.addEventListener('input', (e) => {
     state.studentSearch = e.target.value;
@@ -1862,13 +2013,7 @@ function bindTeacherEvents() {
   document.getElementById('add-class-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const name = document.getElementById('new-class-input').value.trim();
-    if (!name || state.store.classes.includes(name)) {
-      showToast('Nama kelas tidak valid atau sudah ada.', 'warning');
-      return;
-    }
-    state.store.classes.push(name);
-    saveStore(state.store);
-    showToast(`Kelas "${name}" ditambahkan.`, 'success');
+    if (!addClassByName(name)) return;
     render();
   });
 
@@ -1920,6 +2065,117 @@ function bindTeacherEvents() {
       showToast('Data demo berhasil dipulihkan.', 'success');
       render();
     }
+  });
+}
+
+function addClassByName(rawName) {
+  const name = String(rawName || '').trim();
+  if (!name) {
+    showToast('Nama kelas tidak boleh kosong.', 'warning');
+    return false;
+  }
+  const exists = state.store.classes.some((c) => c.toLowerCase() === name.toLowerCase());
+  if (exists) {
+    showToast(`Kelas "${name}" sudah ada.`, 'warning');
+    return false;
+  }
+  state.store.classes.push(name);
+  saveStore(state.store);
+  showToast(`Kelas "${name}" berhasil ditambahkan.`, 'success');
+  return true;
+}
+
+function renameClassByName(oldName, rawNewName) {
+  const newName = String(rawNewName || '').trim();
+  if (!newName) {
+    showToast('Nama kelas tidak boleh kosong.', 'warning');
+    return false;
+  }
+  const dup = state.store.classes.some(
+    (c) => c !== oldName && c.toLowerCase() === newName.toLowerCase()
+  );
+  if (dup) {
+    showToast(`Kelas "${newName}" sudah digunakan.`, 'danger');
+    return false;
+  }
+  state.store.classes = state.store.classes.map((c) => (c === oldName ? newName : c));
+  state.store.students.forEach((st) => {
+    if (st.className === oldName) st.className = newName;
+  });
+  if (state.attClass === oldName) state.attClass = newName;
+  if (state.gradeClass === oldName) state.gradeClass = newName;
+  if (state.studentClassFilter === oldName) state.studentClassFilter = newName;
+  if (state.reportClassFilter === oldName) state.reportClassFilter = newName;
+  saveStore(state.store);
+  showToast(`Kelas "${oldName}" diubah menjadi "${newName}".`, 'success');
+  return true;
+}
+
+function deleteClassByName(className) {
+  const count = state.store.students.filter((st) => st.className === className).length;
+  if (count > 0) {
+    showToast(
+      `Tidak dapat menghapus "${className}" karena masih ada ${count} siswa di dalamnya.`,
+      'warning'
+    );
+    return;
+  }
+  if (state.store.classes.length <= 1) {
+    showToast('Minimal harus ada 1 kelas tersisa.', 'warning');
+    return;
+  }
+  if (!confirm(`Hapus kelas "${className}"?`)) return;
+  state.store.classes = state.store.classes.filter((c) => c !== className);
+  const fallback = state.store.classes[0] || '';
+  if (state.attClass === className) state.attClass = fallback;
+  if (state.gradeClass === className) state.gradeClass = fallback;
+  if (state.studentClassFilter === className) state.studentClassFilter = 'ALL';
+  if (state.reportClassFilter === className) state.reportClassFilter = 'ALL';
+  saveStore(state.store);
+  showToast(`Kelas "${className}" berhasil dihapus.`, 'success');
+  render();
+}
+
+function openClassModal(oldName) {
+  const isEdit = Boolean(oldName);
+  openModal(
+    isEdit ? `Ganti Nama Kelas` : 'Tambah Kelas Baru',
+    `
+      <form id="class-modal-form" class="flex" style="flex-direction:column;gap:12px;">
+        <div class="form-group">
+          <label class="form-label" for="cm-name">Nama Kelas</label>
+          <input id="cm-name" type="text" class="form-control" value="${escapeHtml(oldName || '')}" placeholder="Contoh: X IPA 3 atau XI IPS 1" required autofocus />
+        </div>
+        ${
+          isEdit
+            ? `<div class="text-muted" style="font-size:12.5px;">Semua siswa di kelas <strong>${escapeHtml(oldName)}</strong> akan otomatis dipindahkan ke nama kelas baru.</div>`
+            : `<div class="text-muted" style="font-size:12.5px;">Setelah ditambahkan, kelas akan langsung tersedia di Absensi Harian, Input Nilai, dan Data Siswa.</div>`
+        }
+      </form>
+    `,
+    `
+      <button type="button" class="btn btn-secondary" id="modal-cancel-btn">Batal</button>
+      <button type="button" class="btn btn-primary" id="modal-save-class-btn">${isEdit ? 'Simpan Perubahan' : 'Tambah Kelas'}</button>
+    `
+  );
+  const submitClass = () => {
+    const name = document.getElementById('cm-name')?.value || '';
+    const ok = isEdit ? renameClassByName(oldName, name) : addClassByName(name);
+    if (!ok) return;
+    if (!isEdit) {
+      const trimmed = name.trim();
+      if (state.teacherView === 'attendance') state.attClass = trimmed;
+      if (state.teacherView === 'grades') state.gradeClass = trimmed;
+      if (state.teacherView === 'students') state.studentClassFilter = trimmed;
+    }
+    closeModal();
+    render();
+  };
+  document.getElementById('modal-cancel-btn')?.addEventListener('click', closeModal);
+  document.getElementById('modal-save-class-btn')?.addEventListener('click', submitClass);
+  document.getElementById('class-modal-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitClass();
   });
 }
 
